@@ -1,7 +1,5 @@
 namespace Jumbee.Console.Mesh;
 
-using System.Threading;
-
 /// <summary>What a background folder load produced.</summary>
 /// <param name="StartIndex">The library index to open on — the file that was named, if it loaded, else the first
 /// model that did — or -1 when nothing loaded.</param>
@@ -65,9 +63,8 @@ public sealed class ModelLoadDialog : CompositeControl
     #endregion
 
     #region Properties
-    /// <summary>Whether a load is in progress. The folder dialog checks it, because its global hotkey still fires
-    /// while a modal is up and a second load would race the first.</summary>
-    public static bool IsLoading => Volatile.Read(ref loading);
+    /// <summary>Whether this load is still running. False once <c>done</c> has been called, or the UI stopped.</summary>
+    public bool IsLoading => loading;
     #endregion
 
     #region Methods
@@ -75,11 +72,18 @@ public sealed class ModelLoadDialog : CompositeControl
     /// Loads every file in <paramref name="set"/> behind the modal, adds what loaded to <paramref name="into"/>, and
     /// hands the outcome to <paramref name="done"/> on the UI thread.
     /// </summary>
-    /// <remarks>Call on the UI thread, once <see cref="UI.Start"/> is running: the modal needs its overlay.</remarks>
-    public static void Load(ModelSet set, MeshLibrary into, Action<ModelLoadResult> done)
+    /// <returns>The load, or <see langword="null"/> when <paramref name="set"/> has no files.</returns>
+    /// <remarks>
+    /// <para>Call on the UI thread, once <see cref="UI.Start"/> is running: the modal needs its overlay.</para>
+    /// <para>
+    /// Loads don't queue or refuse each other: two at once each add to their library as they finish. Global hotkeys
+    /// still fire while a modal is up, so an app whose hotkey starts a load should keep the result and check
+    /// <see cref="IsLoading"/> before starting another.
+    /// </para>
+    /// </remarks>
+    public static ModelLoadDialog? Load(ModelSet set, MeshLibrary into, Action<ModelLoadResult> done)
     {
-        if (set.Files.Length == 0 || IsLoading) return;
-        Volatile.Write(ref loading, true);
+        if (set.Files.Length == 0) return null;
 
         var panel = new ModelLoadDialog(set);
         var dialog = new Dialog("Loading models", panel, DialogButtons.None);
@@ -91,6 +95,7 @@ public sealed class ModelLoadDialog : CompositeControl
         // A dedicated thread rather than the pool: this runs for seconds, and a pool thread held that long is one the
         // rasteriser's job may be waiting for.
         new Thread(() => panel.Run(dialog, into, done)) { IsBackground = true, Name = "Model loader" }.Start();
+        return panel;
     }
     #endregion
 
@@ -105,7 +110,7 @@ public sealed class ModelLoadDialog : CompositeControl
         {
             // Quitting mid-load leaves nothing to report to — and UI.Invoke with no UI running would run the update
             // inline, on this thread.
-            if (!UI.IsRunning) { Volatile.Write(ref loading, false); return; }
+            if (!UI.IsRunning) { loading = false; return; }
 
             var (index, path) = (i, files[i]);
             UI.Invoke(() => Report(index, path));
@@ -124,7 +129,7 @@ public sealed class ModelLoadDialog : CompositeControl
             }
         }
 
-        if (!UI.IsRunning) { Volatile.Write(ref loading, false); return; }
+        if (!UI.IsRunning) { loading = false; return; }
         var stopped = stop;
         UI.Invoke(() => Finish(dialog, into, loaded, failures, stopped, done));
     }
@@ -149,7 +154,7 @@ public sealed class ModelLoadDialog : CompositeControl
             if (start < 0 || string.Equals(path, named, StringComparison.OrdinalIgnoreCase)) start = index;
         }
 
-        Volatile.Write(ref loading, false);
+        loading = false;
         done(new ModelLoadResult(start, loaded.Count, [.. failures], stopped));
     }
 
@@ -169,11 +174,11 @@ public sealed class ModelLoadDialog : CompositeControl
     private const int Rows = 5;
 
     private static readonly Color MutedColor = new(150, 156, 170);
-    private static bool loading;
 
     private readonly string[] files;
     private readonly string? named;
     private readonly ProgressBar progress;
     private volatile bool stop;
+    private volatile bool loading = true;
     #endregion
 }

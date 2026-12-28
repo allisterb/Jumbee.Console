@@ -11,6 +11,14 @@
     <JumbeeVersion Condition="'$(JumbeeVersion)' == ''">*</JumbeeVersion>
     <!-- Restore purely from nuget.org (ignore any local package sources / caches that might shadow it). -->
     <RestoreSources>https://api.nuget.org/v3/index.json</RestoreSources>
+    <!-- Or test packages not yet published: -p:LocalFeed=<folder of .nupkg> puts that folder first. Pack at a
+         unique prerelease version (pack.ps1 -PackageVersion, or preview.ps1) and pass it as JumbeeVersion, so a
+         cached copy of the same version can never stand in for the local build. -->
+    <RestoreSources Condition="'$(LocalFeed)' != ''">$(LocalFeed);https://api.nuget.org/v3/index.json</RestoreSources>
+    <!-- The Mesh add-on is not on nuget.org yet, so it is tested from a local feed only. Once it is published,
+         drop the LocalFeed condition. -->
+    <JumbeeMesh Condition="'$(JumbeeMesh)' == '' and '$(LocalFeed)' != ''">true</JumbeeMesh>
+    <DefineConstants Condition="'$(JumbeeMesh)' == 'true'">$(DefineConstants);JUMBEE_MESH</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,6 +30,9 @@
          are the code most at risk under trimming/AOT — so covering it here catches breakage a core-only test
          would miss (and future doc formats, e.g. PDF, get checked automatically). -->
     <PackageReference Include="Jumbee.Console.Documents" Version="$(JumbeeVersion)" />
+    <!-- The Mesh add-on: model loaders, PNG/JPEG texture decoding (PngSharp, LibJpeg.NET), PLY (Ply.Net) and
+         three rasterisers, rendered for real so the decoders and renderers run under AOT. -->
+    <PackageReference Include="Jumbee.Console.Mesh" Version="$(JumbeeVersion)" Condition="'$(JumbeeMesh)' == 'true'" />
   </ItemGroup>
 
 </Project>

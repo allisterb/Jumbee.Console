@@ -142,7 +142,7 @@ if (args.Contains("--aa"))
 // --- Textures, Phase 0: what does a per-sub-pixel tint cost the emitter? ----------------------------------------
 // The question that decides whether image textures are worth building at all, and it is asked BEFORE any decoder,
 // parser or asset is paid for -- see docs/internal/agent/3D Textures Plan.md §4. Three procedural sources bracket the
-// range (checker cheapest, noise worst; see TextureMode) against the same frame untextured.
+// range (checker cheapest, noise worst; see TextureSource) against the same frame untextured.
 //
 // Two passes, in this order and not the other. Pass A reads a settled frame through ConsoleSnapshot; pass B runs
 // the real compositor, which replaces ConsoleManager's console and orbits the camera, so nothing ConsoleSnapshot
@@ -237,7 +237,7 @@ if (args.Contains("--texture"))
 
     var texOpt = new SnapshotImageOptions { FontFamily = "Cascadia Mono", CellWidth = 9, CellHeight = 18 };
     // `imageonly` skips the procedural sources, for sweeping the bake's dials without re-pricing all three each time.
-    TextureMode[] texModes = args.Contains("imageonly") ? [] : [TextureMode.Checker, TextureMode.Gradient, TextureMode.Noise];
+    TextureSource[] texModes = args.Contains("imageonly") ? [] : [TextureSource.Checker, TextureSource.Gradient, TextureSource.Noise];
     var texScales = new[] { 4f, 8f, 16f, 32f };
 
     // --- Pass A: colour cost, and a picture to judge it by -------------------------------------------------------
@@ -260,12 +260,12 @@ if (args.Contains("--texture"))
         }
 
         Console.WriteLine($"\n{texRenderer.Name} at {W}x{H} — distinct fg/bg pairs in one settled frame:");
-        texRenderer.Texture = TextureMode.None;
+        texRenderer.Texture = TextureSource.None;
         var texBase = TexPairs(TexFrame($"tex-{texTag}-{texRenderer.Name}-none"));
         Console.WriteLine($"  {"none",-9} {"",-6}  {texBase,6} pairs   (baseline)");
         if (texImage is not null)
         {
-            texRenderer.Texture = TextureMode.Image;
+            texRenderer.Texture = TextureSource.Image;
             var imagePairs = TexPairs(TexFrame($"tex-{texTag}-{texRenderer.Name}-image"));
             Console.WriteLine($"  {"image",-9} {"",-6}  {imagePairs,6} pairs   {(double)imagePairs / texBase,5:F2}x baseline");
         }
@@ -293,7 +293,7 @@ if (args.Contains("--texture"))
     // would be measured from a different angle -- a fair-looking comparison of unequal scenes. Coupled to
     // PerfProbe's own Warmup + N; if those change, so must this.
     const float PerfOrbit = (20 + 120) * 0.01f;
-    void TexTime(string label, MeshRenderer r, TextureMode mode, float scale)
+    void TexTime(string label, MeshRenderer r, TextureSource mode, float scale)
     {
         r.Texture = mode;
         r.TextureScale = scale;
@@ -304,8 +304,8 @@ if (args.Contains("--texture"))
 
     foreach (var r in new MeshRenderer[] { new SolidRenderer { TextureLevels = texLevels }, new ShadedRenderer { TextureLevels = texLevels } })
     {
-        TexTime(r.Name, r, TextureMode.None, 8f);
-        if (texImage is not null) TexTime("  ..image", r, TextureMode.Image, 8f);
+        TexTime(r.Name, r, TextureSource.None, 8f);
+        if (texImage is not null) TexTime("  ..image", r, TextureSource.Image, 8f);
         foreach (var mode in texModes) TexTime($"  ..{mode}".ToLowerInvariant(), r, mode, 8f);
     }
 
@@ -412,8 +412,8 @@ var runner = new PhysicsRunner(scene =>
         scene.AddSphere(new Vector3(-4f + (i * 0.8f), 6f + (i * 1.5f), 1.5f), 0.45f, 7 + i);
 });
 
-ISceneRenderer renderer = new SolidRenderer();   // Pick is a default interface method: reachable only through the interface
-var view = new SandboxView(runner, renderer, library);
+var view = new SandboxView(runner, library, RenderMode.Solid);
+ISceneRenderer renderer = view.Renderer;   // Pick is a default interface method: reachable only through the interface
 var footer = new SceneFooter(view);
 view.Drew += s => footer.Scene = s;
 _ = new ControlFrame(view, borderStyle: BorderStyle.Rounded);
@@ -1318,7 +1318,7 @@ finally
         Uvs = knotBase.Uvs, MaterialNames = [material.Name], MaterialIds = new int[knotBase.TriangleCount],
     }.WithMaterials([material]);
 
-    int[] Cells(TriangleMesh mesh, TextureMode mode)
+    int[] Cells(TriangleMesh mesh, TextureSource mode)
     {
         var snap = new SceneFrame(1) { Count = 1 };
         snap.Ids[0] = 1;
@@ -1342,13 +1342,13 @@ finally
     var noiseMap = Texture.Bake(noiseRgb, 64, 64);
     var calmMap = Texture.Bake(Pattern(64, 64, (x, _) => x < 32), 64, 64);
 
-    var plainCells = Cells(Dressed(null), TextureMode.Auto);
-    var flatCells = Cells(Dressed(new Material("m", flatColour, null)), TextureMode.Auto);
-    var autoNoise = Cells(Dressed(new Material("m", flatColour, noiseMap)), TextureMode.Auto);
-    var imageNoise = Cells(Dressed(new Material("m", flatColour, noiseMap)), TextureMode.Image);
-    var autoCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureMode.Auto);
-    var imageCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureMode.Image);
-    var offCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureMode.None);
+    var plainCells = Cells(Dressed(null), TextureSource.Auto);
+    var flatCells = Cells(Dressed(new Material("m", flatColour, null)), TextureSource.Auto);
+    var autoNoise = Cells(Dressed(new Material("m", flatColour, noiseMap)), TextureSource.Auto);
+    var imageNoise = Cells(Dressed(new Material("m", flatColour, noiseMap)), TextureSource.Image);
+    var autoCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureSource.Auto);
+    var imageCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureSource.Image);
+    var offCalm = Cells(Dressed(new Material("m", flatColour, calmMap)), TextureSource.None);
 
     Check("Off draws no materials: the body colour, exactly as a mesh without any",
         Differ(offCalm, plainCells) == 0, $"{Differ(offCalm, plainCells)} cells differ");
@@ -1676,7 +1676,7 @@ Check("a facet wound against its normal is corrected", flipped == 2, $"{flipped}
 Console.WriteLine("\nsolid renderer:");
 var solid = new ShadedRenderer();
 view.AddRenderer(solid);
-view.NextRenderer();
+view.NextMode();
 Check("v switches renderer", ReferenceEquals(view.Renderer, solid), view.Renderer.Name);
 
 var solidScene = Settle(4);
@@ -2059,8 +2059,8 @@ if (args.Contains("--solid"))
     return 0;
 }
 
-view.NextRenderer();
-Check("v cycles onward", view.Renderer.Name is "solid" or "wireframe", view.Renderer.Name);
+view.NextMode();
+Check("v cycles onward", !ReferenceEquals(view.Renderer, solid), view.Renderer.Name);
 
 Console.WriteLine($"\n{(failures == 0 ? "ALL PASS" : $"{failures} FAILED")}");
 if (args.Contains("--show")) Console.WriteLine(text);

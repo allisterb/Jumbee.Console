@@ -44,9 +44,9 @@ public static class SceneMenu
 
         bar.Add("Render", () =>
         [
-            .. view.Renderers.Select(r => new MenuItem(r.Name, () => view.SetRenderer(r))
+            .. view.Modes.Select(m => new MenuItem(m.ToString().ToLowerInvariant(), () => view.Mode = m)
             {
-                Checked = ReferenceEquals(r, view.Renderer),
+                Checked = m == view.Mode,
             }),
             MenuItem.Separator,
             // The edge styles belong to the shaded renderer alone, so under the other two they are shown disabled
@@ -131,9 +131,9 @@ public static class SceneMenu
 
         bar.Add("Render", () =>
         [
-            .. view.Renderers.Select(r => new MenuItem(r.Name, () => view.SetRenderer(r))
+            .. view.Modes.Select(m => new MenuItem(m.ToString().ToLowerInvariant(), () => view.Mode = m)
             {
-                Checked = ReferenceEquals(r, view.Renderer),
+                Checked = m == view.Mode,
             }),
             MenuItem.Separator,
             .. EdgeItems(view),
@@ -188,7 +188,7 @@ public static class SceneMenu
             Checked = view.Stratify ?? false,
             Enabled = view.MeshDialsApply,
         },
-        .. WireframeRenderer.ScanCapChoices.Select(choice =>
+        .. MeshView.ScanCapChoices.Select(choice =>
             new MenuItem("Mesh scan: " + choice.Label, () => view.SetScanCap(choice.Value))
             {
                 Checked = view.ScanCap == choice.Value,

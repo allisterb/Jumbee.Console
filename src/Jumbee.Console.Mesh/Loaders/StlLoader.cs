@@ -35,7 +35,7 @@ using System.Numerics;
 /// where it is visible and undoable (the viewer's Z-up switch, the <c>a</c> key) rather than silently.
 /// </para>
 /// </remarks>
-public static class StlLoader
+internal static class StlLoader
 {
     #region Methods
     /// <summary>Loads an STL file, binary or ASCII, centred and scaled like <see cref="ObjLoader.Load"/>.</summary>

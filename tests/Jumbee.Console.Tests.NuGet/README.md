@@ -25,6 +25,10 @@ Constructs and drives the major control families and subsystems, one isolated ch
   editors — each **rendered offscreen** so its parser/renderer actually runs. These pull the heaviest transitive
   dependencies and are the most trim/AOT-sensitive, so this is the check most likely to catch an AOT regression
   (and it covers future doc formats automatically, since a trimmed-away type surfaces as a render failure here).
+- The **Mesh** package, from a local feed only until it is published (see below): an OBJ with a PNG and a JPEG
+  map, an STL and a coloured PLY, written to a temp folder and loaded, then a `MeshView` drawn in every render
+  mode and a `MeshInspector` rendered. The texture decoders (PngSharp, LibJpeg.NET) are the dependencies most at
+  risk under AOT, so a map of each kind is decoded, not just named.
 - A real **headless `UI` loop** — start, live-update from a worker thread, hotkeys, `UI.Invoke`/`UI.Post`, stop —
   rendered to a null console so no terminal is required (CI-safe).
 
@@ -43,6 +47,17 @@ dotnet run -c Release -p:JumbeeVersion=0.1.2 -- --version 0.1.2
 
 > If you *just* published a release and the run still resolves the previous one, NuGet is serving a cached
 > registration — clear it first: `dotnet nuget locals http-cache --clear`.
+
+## Testing packages that are not published yet
+
+`-p:LocalFeed=<folder>` restores from a folder of `.nupkg` files ahead of nuget.org, and adds the Mesh check.
+Pack at a unique prerelease version and pin it, so NuGet's cache can never serve a stale copy of the same version:
+
+```powershell
+./pack.ps1 -Output C:\tmp\feed -PackageVersion 0.2.2-local.1          # from the repo root
+dotnet run -c Release -p:LocalFeed=C:\tmp\feed -p:JumbeeVersion=0.2.2-local.1
+./publish-aot.ps1 -LocalFeed C:\tmp\feed -Version 0.2.2-local.1      # the same, NativeAOT
+```
 
 The project keeps its own `Directory.Build.props` so it does **not** inherit `tests/Directory.Build.props`
 (which would pull in the local `ext/` fork project references and collide with the package's bundled copies).

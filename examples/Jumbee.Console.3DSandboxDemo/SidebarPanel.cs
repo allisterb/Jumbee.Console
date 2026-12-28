@@ -136,7 +136,7 @@ public sealed class SidebarPanel : CompositeControl, Jumbee.Console.IScrollable
     {
         drawn = snapshot;
         var edgeName = view.Edges is { } e and not SilhouetteStyle.None ? "/" + e.ToString().ToLowerInvariant() : "";
-        status.Text = $"{(paused ? "PAUSED" : "RUN")}  {view.Renderer.Name}{edgeName}";
+        status.Text = $"{(paused ? "PAUSED" : "RUN")}  {view.Mode.ToString().ToLowerInvariant()}{edgeName}";
         counts.Text = $"{snapshot.Count} bodies · {snapshot.AwakeCount} awake";
         clock.Text = $"t={snapshot.SimTime:F1}s  step {snapshot.StepMilliseconds:F2}ms";
         RefreshInspector();

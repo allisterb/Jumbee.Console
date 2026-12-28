@@ -57,7 +57,7 @@ public sealed class SceneFooter : Control
         // sidebar can be hidden (`u`) and this cannot, so it stays the one readout that is always on screen -- which
         // is also why the spawn settings moved out of it, since those have nowhere else to be shown but there.
         var edges = view.Edges is { } e and not SilhouetteStyle.None ? $"/{e.ToString().ToLowerInvariant()}" : "";
-        var status = $" {(paused ? "PAUSED" : "RUN   ")} {view.Renderer.Name}{edges}  " +
+        var status = $" {(paused ? "PAUSED" : "RUN   ")} {view.Mode.ToString().ToLowerInvariant()}{edges}  " +
                      $"{s?.Count ?? 0} bodies · {s?.AwakeCount ?? 0} awake  t={s?.SimTime ?? 0:F1}s  " +
                      $"step {s?.StepMilliseconds ?? 0:F2}ms  │ {Selection(s)}";
 
@@ -79,7 +79,7 @@ public sealed class SceneFooter : Control
     {
         var edges = view.Edges is { } e and not SilhouetteStyle.None ? $"/{e.ToString().ToLowerInvariant()}" : "";
         var mesh = model.Mesh;
-        var status = $" MODEL  {view.Renderer.Name}{edges}  {model.Name}  " +
+        var status = $" MODEL  {view.Mode.ToString().ToLowerInvariant()}{edges}  {model.Name}  " +
                      $"{mesh.TriangleCount} tris · {mesh.Vertices.Length} verts  " +
                      $"scale {model.Scale.X:F2},{model.Scale.Y:F2},{model.Scale.Z:F2}  " +
                      $"shear {model.Shear.X:+0.00;-0.00;0.00},{model.Shear.Y:+0.00;-0.00;0.00}";

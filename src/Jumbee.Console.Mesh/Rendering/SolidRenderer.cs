@@ -20,7 +20,7 @@ using CColor = ConsoleGUI.Data.Color;
 /// few ANSI runs — it emits fewer bytes than either the wireframe or the shaded renderer.
 /// </para>
 /// </remarks>
-public sealed class SolidRenderer : MeshRenderer
+internal sealed class SolidRenderer : MeshRenderer
 {
     #region Constructors
     /// <summary>Creates the solid renderer at its default shade-ramp resolution.</summary>

@@ -5,19 +5,52 @@ using System.Numerics;
 
 using ConsoleGUI.Space;
 
+/// <summary>How a <see cref="MeshView"/> draws its scene. <c>v</c> cycles them in declaration order.</summary>
+public enum RenderMode
+{
+    /// <summary>Point-lit per pixel, textured, with silhouettes and contact darkening. The default.</summary>
+    Shaded,
+    /// <summary>Braille edges, sampled to a per-frame triangle budget. Light enough for very dense meshes.</summary>
+    Wireframe,
+    /// <summary>Flat-shaded faces in a few coarse tones.</summary>
+    Solid,
+}
+
+/// <summary>How <see cref="RenderMode.Shaded"/> draws a model's materials.</summary>
+public enum TextureMode
+{
+    /// <summary>No materials: every body takes its palette colour.</summary>
+    None,
+
+    /// <summary>The materials, each map drawn only if it will read at terminal resolution
+    /// (<see cref="Texture.Legible"/>); otherwise that material shows its flat colour. The default: it declines to
+    /// texture where a busy map would read as noise.</summary>
+    Auto,
+
+    /// <summary>The materials, every map drawn. A face without a mapped material shows its material's flat colour.</summary>
+    Image,
+}
+
 /// <summary>
-/// A 3D viewport: draws an <see cref="ISceneSource"/> through whichever <see cref="ISceneRenderer"/> is active, and
-/// owns the orbit camera, the render keys and — over a <see cref="ModelScene"/> — the model keys.
+/// A 3D viewport: draws an <see cref="ISceneSource"/> in one of the <see cref="RenderMode"/>s, and owns the orbit
+/// camera, the render keys and — over a <see cref="ModelScene"/> — the model keys.
 /// </summary>
 /// <remarks>
 /// <para>
-/// <c>new MeshView(ModelLoader.Load("bunny.obj"))</c> is a complete viewer: three renderers, a turntable, a framed
+/// <c>new MeshView(ModelLoader.Load("bunny.obj"))</c> is a complete viewer: every render mode, a turntable, a framed
 /// camera. Over any other source it is the drawing half of a scene, and a host adds behaviour through
 /// <see cref="OnSceneKey"/>, <see cref="OnBodyPress"/> and <see cref="OnSceneTick"/>.
 /// </para>
 /// <para>
-/// A composite rather than a plain control because each renderer brings its own surface — a <see cref="Canvas"/> for
-/// the wireframe, a cell-writing control for the solid ones — and swapping renderers is swapping that child.
+/// <b>Settings belong to a mode.</b> Each mode keeps its own settings across a switch, and the defaults differ on
+/// purpose (solid quantises to fewer shade levels than shaded). A setting's property reads the <em>active</em>
+/// mode's value, and is <see langword="null"/> when that mode has no such setting; its <c>Set…</c> method changes
+/// the active mode and is a no-op where the setting doesn't apply. The wireframe dials are the exception: they
+/// always address the wireframe, so they can be set from any mode.
+/// </para>
+/// <para>
+/// A composite rather than a plain control because each mode draws to its own surface — a <see cref="Canvas"/> for
+/// the wireframe, a cell-writing control for the solid ones — and switching modes is swapping that child.
 /// </para>
 /// <para>
 /// <b>Rasterises off the UI thread.</b> A dense model costs tens of milliseconds a frame; spent on the UI thread, that
@@ -28,32 +61,43 @@ using ConsoleGUI.Space;
 public class MeshView : CompositeControl
 {
     #region Constructors
-    /// <summary>A complete viewer for <paramref name="mesh"/>: shaded, wireframe and solid renderers, a turntable,
-    /// and a camera framed on the model.</summary>
-    public MeshView(TriangleMesh mesh) : this(new ModelScene(Single(mesh)), new ShadedRenderer())
+    /// <summary>A complete viewer for <paramref name="mesh"/>: every render mode, a turntable, and a camera framed on
+    /// the model.</summary>
+    public MeshView(TriangleMesh mesh) : this(new ModelScene(Single(mesh)))
     {
-        AddRenderer(new WireframeRenderer());
-        AddRenderer(new SolidRenderer());
     }
 
-    /// <summary>Creates a viewer over <paramref name="model"/>, drawn with <paramref name="renderer"/>. Enables the
-    /// model keys and the turntable, and frames the camera on the model whenever it changes.</summary>
-    public MeshView(ModelScene model, ISceneRenderer renderer, int fps = 60) : this((ISceneSource)model, renderer, fps)
+    /// <summary>Creates a viewer over <paramref name="model"/>, starting in <paramref name="mode"/> and redrawing
+    /// <paramref name="fps"/> times a second. Enables the model keys and the turntable, and frames the camera on the
+    /// model whenever it changes.</summary>
+    public MeshView(ModelScene model, RenderMode mode = RenderMode.Shaded, int fps = 60)
+        : this(model, AllModes(), (int)mode, fps)
     {
-        Model = model;
-        // Framed on the subject, and re-framed only when the SUBJECT changes (another mesh, or the same one stood
-        // up another way): a transform tweak leaves the camera where the user put it.
-        model.MeshChanged += FrameModel;
-        FrameModel();
+        BindModel(model);
     }
 
-    /// <summary>Creates a viewport over <paramref name="source"/>, starting with <paramref name="renderer"/> and
-    /// redrawing <paramref name="fps"/> times a second.</summary>
-    public MeshView(ISceneSource source, ISceneRenderer renderer, int fps = 60)
+    /// <summary>Creates a viewport over <paramref name="source"/>, starting in <paramref name="mode"/> and redrawing
+    /// <paramref name="fps"/> times a second.</summary>
+    public MeshView(ISceneSource source, RenderMode mode = RenderMode.Shaded, int fps = 60)
+        : this(source, AllModes(), (int)mode, fps)
+    {
+    }
+
+    // One renderer only, for tests that drive a specific renderer directly.
+    internal MeshView(ModelScene model, ISceneRenderer renderer, int fps = 60) : this(model, [renderer], 0, fps)
+    {
+        BindModel(model);
+    }
+
+    internal MeshView(ISceneSource source, ISceneRenderer renderer, int fps = 60) : this(source, [renderer], 0, fps)
+    {
+    }
+
+    private MeshView(ISceneSource source, ISceneRenderer[] modes, int active, int fps)
     {
         Source = source;
-        this.renderer = renderer;
-        renderers.Add(renderer);
+        renderers.AddRange(modes);
+        renderer = modes[active];
         SetContent(new Boundary(renderer.Surface));
 
         // The scene changes continuously, so drive redraws on a clock rather than waiting for a state change to
@@ -104,31 +148,51 @@ public class MeshView : CompositeControl
     public ISceneSource Source { get; }
 
     /// <summary>The model scene, when this view was created over one; otherwise <see langword="null"/>.</summary>
-    public ModelScene? Model { get; }
+    public ModelScene? Model { get; private set; }
 
     /// <summary>Whether the model keys (<c>[ ]</c> to step, <c>x X y Y z Z</c> to scale, <c>, . ; '</c> to shear,
     /// <c>0</c>, <c>a</c>, <c>p</c>) are live. Only meaningful over a <see cref="Model"/>. Defaults to on.</summary>
     public bool ModelKeys { get; set; } = true;
 
-    /// <summary>The renderer currently drawing the scene.</summary>
-    public ISceneRenderer Renderer => renderer;
+    /// <summary>How the scene is drawn. Switching keeps each mode's own settings.</summary>
+    public RenderMode Mode
+    {
+        get => ModeOf(renderer);
+        set
+        {
+            foreach (var candidate in renderers)
+            {
+                if (ModeOf(candidate) == value)
+                {
+                    SetRenderer(candidate);
+                    return;
+                }
+            }
+        }
+    }
 
-    /// <summary>The renderers <c>v</c> cycles, in order.</summary>
-    public IReadOnlyList<ISceneRenderer> Renderers => renderers;
+    /// <summary>The modes <c>v</c> cycles, in order: every <see cref="RenderMode"/>.</summary>
+    public IReadOnlyList<RenderMode> Modes => [.. renderers.Select(ModeOf)];
 
-    /// <summary>The active renderer's screen window, as of its last frame — what a host needs to turn a cell into a
+    /// <summary>The active mode's screen window, as of its last frame — what a host needs to turn a cell into a
     /// world ray.</summary>
     public Viewport Viewport => renderer.Viewport;
 
-    /// <summary>The active renderer's projection, as of its last frame.</summary>
+    /// <summary>The active mode's projection, as of its last frame.</summary>
     public Projection Projection => renderer.Projection;
+
+    /// <summary>The renderer currently drawing the scene.</summary>
+    internal ISceneRenderer Renderer => renderer;
+
+    /// <summary>The renderers <c>v</c> cycles, in order.</summary>
+    internal IReadOnlyList<ISceneRenderer> Renderers => renderers;
 
     /// <summary>
     /// Whether bodies can be selected — by click, by <c>Tab</c>, or by setting <see cref="Selected"/>. Off by default.
     /// </summary>
     /// <remarks>
     /// Turn it on where a selection means something: a scene whose bodies can be grabbed, thrown or deleted. A
-    /// single-model viewer must leave it off. A selected body is tinted <see cref="Palette.Selection"/> (white), which
+    /// single-model viewer must leave it off. A selected body is tinted white, which
     /// silently overrides the model's colour, and a viewer with nothing in its key map that clears a selection kept
     /// its model white for the rest of the session — and a press on the model selected it instead of orbiting.
     /// Turning it off clears the selection.
@@ -164,35 +228,34 @@ public class MeshView : CompositeControl
     /// picture rather than running a tick ahead of it.</summary>
     public SceneFrame? Drawn { get; private set; }
 
-    /// <summary>The active silhouette style, or <see langword="null"/> when the current renderer has none.</summary>
+    /// <summary>The silhouette style, or <see langword="null"/> outside <see cref="RenderMode.Shaded"/>.</summary>
     public SilhouetteStyle? Edges => renderer is ShadedRenderer s ? s.Edges : null;
 
-    /// <summary>Whether the shaded renderer wraps its lighting, or <see langword="null"/> under a renderer that has
-    /// no lighting to wrap.</summary>
+    /// <summary>Whether lighting is half-Lambert (wrapped), or <see langword="null"/> outside
+    /// <see cref="RenderMode.Shaded"/>.</summary>
     public bool? WrapLighting => renderer is ShadedRenderer s ? s.WrapLighting : null;
 
-    /// <summary>The active renderer's shade-ramp resolution, or <see langword="null"/> under the wireframe, which has
-    /// no ramp to quantise.</summary>
-    /// <remarks>Unlike the shaded-only dials, BOTH solid renderers have one, and each keeps its own value across a
-    /// renderer swap — the two defaults differ on purpose (see <see cref="SolidRenderer.DefaultShadeLevels"/>).</remarks>
+    /// <summary>The active mode's shade-ramp resolution, from <see cref="MinShadeLevels"/> to
+    /// <see cref="MaxShadeLevels"/>, or <see langword="null"/> under <see cref="RenderMode.Wireframe"/>.</summary>
+    /// <remarks>Shaded and solid each keep their own value across a switch, and their defaults differ on purpose:
+    /// solid's few flat tones read as faceting, shaded's many as smooth light.</remarks>
     public float? ShadeLevels => renderer is MeshRenderer m ? m.ShadeLevels : null;
 
-    /// <summary>The shaded renderer's texture-colour ramp, or <see langword="null"/> under any other renderer, which
-    /// does not texture.</summary>
+    /// <summary>The texture-colour ramp, from <see cref="MinTextureLevels"/> to <see cref="MaxTextureLevels"/>, or
+    /// <see langword="null"/> outside <see cref="RenderMode.Shaded"/>.</summary>
     public float? TextureLevels => renderer is ShadedRenderer s ? s.TextureLevels : null;
 
-    /// <summary>How the shaded renderer draws a model's materials, or <see langword="null"/> under any other renderer,
-    /// which does not texture.</summary>
-    public TextureMode? Texture => renderer is ShadedRenderer s ? s.Texture : null;
+    /// <summary>How a model's materials are drawn, or <see langword="null"/> outside <see cref="RenderMode.Shaded"/>.</summary>
+    public TextureMode? Texture => renderer is ShadedRenderer s ? ToMode(s.Texture) : null;
 
-    /// <summary>How hard the shaded renderer darkens creases and contacts, or <see langword="null"/> under a
-    /// renderer that has no such pass.</summary>
+    /// <summary>How hard creases and contacts are darkened, 0 to 1, or <see langword="null"/> outside
+    /// <see cref="RenderMode.Shaded"/>.</summary>
     public float? OcclusionStrength => renderer is ShadedRenderer s ? s.OcclusionStrength : null;
 
-    /// <summary>Whether the active renderer samples twice per column, or <see langword="null"/> under the wireframe,
-    /// which draws no half-block cells to composite.</summary>
-    /// <remarks>Like <see cref="ShadeLevels"/>, BOTH solid renderers have this and each keeps its own setting across
-    /// a renderer swap.</remarks>
+    /// <summary>Whether each cell is sampled as a 2×2 block and drawn as a quadrant glyph, so silhouettes land on
+    /// half-cells, at twice the fill cost; <see langword="null"/> under <see cref="RenderMode.Wireframe"/>. Off by
+    /// default.</summary>
+    /// <remarks>Like <see cref="ShadeLevels"/>, shaded and solid each keep their own setting.</remarks>
     public bool? QuadrantSampling => renderer is MeshRenderer m ? m.QuadrantSampling : null;
 
     // The wireframe's mesh-sampling dials read and write the WIREFRAME wherever it is in the renderer list, not "the
@@ -202,8 +265,9 @@ public class MeshView : CompositeControl
     // OFF. The settings genuinely do persist on the wireframe across a swap, so the dials are always live and always
     // truthful, and MeshDialsApply is what a menu (which does have a disabled state) uses to grey them.
 
-    /// <summary>Whether the mesh dials affect what is on screen right now — false when a renderer that draws every
-    /// triangle is active. They remain settable either way.</summary>
+    /// <summary>Whether the mesh dials (<see cref="Stratify"/>, <see cref="ScanCap"/>, <see cref="MeshDensity"/>)
+    /// affect what is on screen right now — false outside <see cref="RenderMode.Wireframe"/>, since the other modes draw every
+    /// triangle. They remain settable either way.</summary>
     public bool MeshDialsApply => renderer is WireframeRenderer;
 
     /// <summary>Whether the wireframe spreads a mesh's budget over the screen rather than over its triangle list,
@@ -217,11 +281,50 @@ public class MeshView : CompositeControl
     /// <summary>Screen area per drawn mesh triangle — lower draws more — or <see langword="null"/> when there is no
     /// wireframe renderer at all.</summary>
     public float? MeshDensity => Wireframe?.SubPixelsPerTriangle;
+
+    /// <summary>The lowest <see cref="ShadeLevels"/>.</summary>
+    public const float MinShadeLevels = MeshRenderer.MinShadeLevels;
+
+    /// <summary>The highest <see cref="ShadeLevels"/>.</summary>
+    public const float MaxShadeLevels = MeshRenderer.MaxShadeLevels;
+
+    /// <summary>The lowest <see cref="TextureLevels"/>.</summary>
+    public const float MinTextureLevels = MeshRenderer.MinTextureLevels;
+
+    /// <summary>The highest <see cref="TextureLevels"/>.</summary>
+    public const float MaxTextureLevels = MeshRenderer.MaxTextureLevels;
+
+    /// <summary>Labelled <see cref="ScanCap"/> presets, for a picker.</summary>
+    public static IReadOnlyList<(string Label, int Value)> ScanCapChoices => WireframeRenderer.ScanCapChoices;
     #endregion
 
     #region Methods
+    /// <summary>Switches to the next of <see cref="Modes"/>, wrapping — the same scene, drawn a different way, live.</summary>
+    public void NextMode()
+    {
+        if (renderers.Count < 2) return;
+        var i = renderers.IndexOf(renderer);
+        SetRenderer(renderers[(i + 1) % renderers.Count]);
+    }
+
+    /// <summary>
+    /// Draws a frame of the current scene now, on the calling thread, and shows it.
+    /// </summary>
+    /// <remarks>
+    /// For headless use — a snapshot test or a smoke check — where no UI loop is running to drive the view's own
+    /// clock and deliver its off-thread frames. Lay the view out first (for example with
+    /// <c>ConsoleSnapshot.ToText</c>), so it has a size to draw at. Does not advance the turntable.
+    /// </remarks>
+    public void DrawFrame()
+    {
+        var frame = Source.Frame;
+        var active = renderer;
+        active.Publish(active.Draw(new FrameRequest(frame, Camera.GetView(), active.Surface.ActualWidth, active.Surface.ActualHeight)));
+        Published(frame);
+    }
+
     /// <summary>Swaps the active renderer, moving its surface into the layout.</summary>
-    public void SetRenderer(ISceneRenderer next)
+    internal void SetRenderer(ISceneRenderer next)
     {
         if (ReferenceEquals(next, renderer)) return;
         renderer = next;
@@ -231,22 +334,14 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Adds a renderer to the set <c>v</c> cycles through. The first one is the one in use.</summary>
-    public void AddRenderer(ISceneRenderer next)
+    /// <summary>Adds a renderer to the set <c>v</c> cycles through.</summary>
+    internal void AddRenderer(ISceneRenderer next)
     {
         if (!renderers.Contains(next)) renderers.Add(next);
     }
 
-    /// <summary>Switches to the next renderer — the same scene, drawn a different way, live.</summary>
-    public void NextRenderer()
-    {
-        if (renderers.Count < 2) return;
-        var i = renderers.IndexOf(renderer);
-        SetRenderer(renderers[(i + 1) % renderers.Count]);
-    }
-
-    /// <summary>Cycles the shaded renderer's silhouette treatment: none, ink outline, edge glyphs. A no-op under
-    /// the other renderers, which have none.</summary>
+    /// <summary>Cycles the silhouette treatment: none, ink outline, edge glyphs. A no-op outside
+    /// <see cref="RenderMode.Shaded"/>.</summary>
     public void NextEdgeStyle()
     {
         if (renderer is not ShadedRenderer shaded) return;
@@ -258,7 +353,7 @@ public class MeshView : CompositeControl
         });
     }
 
-    /// <summary>Sets the silhouette treatment directly. A no-op under a renderer that has none.</summary>
+    /// <summary>Sets the silhouette treatment directly. A no-op outside <see cref="RenderMode.Shaded"/>.</summary>
     public void SetEdgeStyle(SilhouetteStyle style)
     {
         if (renderer is not ShadedRenderer shaded || shaded.Edges == style) return;
@@ -266,7 +361,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Turns half-Lambert lighting on or off. A no-op under a renderer that does not light per pixel.</summary>
+    /// <summary>Turns half-Lambert lighting on or off: it rescues the unlit side at some cost to contrast on the lit
+    /// one. A no-op outside <see cref="RenderMode.Shaded"/>.</summary>
     public void SetWrapLighting(bool wrap)
     {
         if (renderer is not ShadedRenderer shaded || shaded.WrapLighting == wrap) return;
@@ -274,7 +370,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets the active renderer's shade-ramp resolution. A no-op under the wireframe.</summary>
+    /// <summary>Sets the active mode's <see cref="ShadeLevels"/>, rounded and clamped to its range. A no-op under
+    /// <see cref="RenderMode.Wireframe"/>.</summary>
     public void SetShadeLevels(float levels)
     {
         if (renderer is not MeshRenderer mesh || mesh.ShadeLevels == levels) return;
@@ -282,7 +379,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets the shaded renderer's texture-colour ramp. A no-op under any other renderer.</summary>
+    /// <summary>Sets <see cref="TextureLevels"/>, rounded and clamped to its range. A no-op outside
+    /// <see cref="RenderMode.Shaded"/>.</summary>
     public void SetTextureLevels(float levels)
     {
         if (renderer is not ShadedRenderer shaded || shaded.TextureLevels == levels) return;
@@ -290,17 +388,17 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets how the shaded renderer draws materials: <see cref="TextureMode.None"/>,
-    /// <see cref="TextureMode.Auto"/> or <see cref="TextureMode.Image"/>. A no-op under any other renderer.</summary>
+    /// <summary>Sets how materials are drawn: <see cref="TextureMode.None"/>, <see cref="TextureMode.Auto"/> or
+    /// <see cref="TextureMode.Image"/>. A no-op outside <see cref="RenderMode.Shaded"/>.</summary>
     public void SetTexture(TextureMode mode)
     {
-        if (renderer is not ShadedRenderer shaded || shaded.Texture == mode) return;
-        shaded.Texture = mode;
+        if (renderer is not ShadedRenderer shaded || shaded.Texture == ToSource(mode)) return;
+        shaded.Texture = ToSource(mode);
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets the contact-darkening strength; 0 disables the pass. See
-    /// <see cref="ShadedRenderer.OcclusionStrength"/>.</summary>
+    /// <summary>Sets <see cref="OcclusionStrength"/>; 0 disables the pass. A no-op outside
+    /// <see cref="RenderMode.Shaded"/>.</summary>
     public void SetOcclusionStrength(float strength)
     {
         if (renderer is not ShadedRenderer shaded || shaded.OcclusionStrength == strength) return;
@@ -308,8 +406,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Turns quadrant sampling on or off. A no-op under the wireframe. See
-    /// <see cref="MeshRenderer.QuadrantSampling"/>.</summary>
+    /// <summary>Turns <see cref="QuadrantSampling"/> on or off for the active mode. A no-op under
+    /// <see cref="RenderMode.Wireframe"/>.</summary>
     public void SetQuadrantSampling(bool on)
     {
         if (renderer is not MeshRenderer mesh || mesh.QuadrantSampling == on) return;
@@ -317,7 +415,11 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Turns screen stratification on or off. See <see cref="WireframeRenderer.Stratify"/> for the trade.</summary>
+    /// <summary>Spreads a mesh's triangle budget evenly over the screen (on, the default) or over its triangle list
+    /// (off).</summary>
+    /// <remarks>Off is cheaper and identical on a mesh with evenly spread triangles. It differs on an authored model
+    /// whose detail holds most of the triangles while its flat panels hold most of the area: with it off, the flat
+    /// panels are left nearly bare.</remarks>
     public void SetStratify(bool on)
     {
         if (Wireframe is not { } w || w.Stratify == on) return;
@@ -325,7 +427,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets the per-frame triangle scan ceiling. See <see cref="WireframeRenderer.ScanCap"/>.</summary>
+    /// <summary>Sets roughly how many triangles of each mesh the wireframe examines per frame, whatever the mesh's
+    /// size — the ceiling on what drawing one costs. Only meshes larger than this are sampled. Defaults to 40,000.</summary>
     public void SetScanCap(int cap)
     {
         if (Wireframe is not { } w || w.ScanCap == cap) return;
@@ -333,7 +436,8 @@ public class MeshView : CompositeControl
         SettingsChanged?.Invoke();
     }
 
-    /// <summary>Sets the mesh draw density. See <see cref="WireframeRenderer.SubPixelsPerTriangle"/>.</summary>
+    /// <summary>Sets the braille sub-pixels of screen area per drawn mesh triangle: halving it roughly doubles both
+    /// the ink and the drawing cost. Defaults to 40.</summary>
     public void SetMeshDensity(float subPixelsPerTriangle)
     {
         if (Wireframe is not { } w || w.SubPixelsPerTriangle == subPixelsPerTriangle) return;
@@ -563,6 +667,40 @@ public class MeshView : CompositeControl
         }
     }
 
+    // In RenderMode order, so a mode's value is its index here.
+    private static ISceneRenderer[] AllModes() => [new ShadedRenderer(), new WireframeRenderer(), new SolidRenderer()];
+
+    private static TextureSource ToSource(TextureMode mode) => mode switch
+    {
+        TextureMode.None => TextureSource.None,
+        TextureMode.Image => TextureSource.Image,
+        _ => TextureSource.Auto,
+    };
+
+    // A procedural source is set only by tests, on the renderer directly; the view reports it as untextured.
+    private static TextureMode ToMode(TextureSource source) => source switch
+    {
+        TextureSource.Auto => TextureMode.Auto,
+        TextureSource.Image => TextureMode.Image,
+        _ => TextureMode.None,
+    };
+
+    private static RenderMode ModeOf(ISceneRenderer r) => r switch
+    {
+        ShadedRenderer => RenderMode.Shaded,
+        SolidRenderer => RenderMode.Solid,
+        _ => RenderMode.Wireframe,
+    };
+
+    private void BindModel(ModelScene model)
+    {
+        Model = model;
+        // Framed on the subject, and re-framed only when the SUBJECT changes (another mesh, or the same one stood
+        // up another way): a transform tweak leaves the camera where the user put it.
+        model.MeshChanged += FrameModel;
+        FrameModel();
+    }
+
     private static MeshLibrary Single(TriangleMesh mesh)
     {
         var library = new MeshLibrary();
@@ -594,7 +732,7 @@ public class MeshView : CompositeControl
         if (HandleModelChar(key.KeyChar)) return true;
         switch (key.KeyChar)
         {
-            case 'v': NextRenderer(); return true;
+            case 'v': NextMode(); return true;
             case 'e': NextEdgeStyle(); return true;
             case 'w': SetWrapLighting(!(WrapLighting ?? false)); return true;
             default: return false;

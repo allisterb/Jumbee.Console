@@ -4,7 +4,7 @@ using Jumbee.Console.Mesh;
 using Jumbee.Console.Snapshot;
 
 /// <summary>
-/// The <c>--verify</c> smoke check: builds both shells for real, draws a frame of each through every renderer, and
+/// The <c>--verify</c> smoke check: builds both shells for real, draws a frame of each in every render mode, and
 /// asserts against the composited cells.
 /// </summary>
 /// <remarks>
@@ -14,10 +14,9 @@ using Jumbee.Console.Snapshot;
 /// painting escape codes at a pipe until something times out.
 /// </para>
 /// <para>
-/// Both scenes, and all three renderers in each. A check that drew only the default would pass while the two the
-/// user is most likely to switch to were broken, and the renderers are the part with real surface area — each
-/// composites through a different path (the wireframe through a braille <c>Canvas</c>, the two solid ones through
-/// <see cref="HalfBlockSurface"/>).
+/// Both scenes, and all three modes in each. A check that drew only the default would pass while the two the user is
+/// most likely to switch to were broken, and the modes are the part with real surface area — each composites through
+/// a different path (the wireframe through a braille <c>Canvas</c>, the two solid ones through half-block cells).
 /// </para>
 /// <para>
 /// Asserted against the COMPOSITED CELLS rather than the renderers' own counters, which would happily report a
@@ -42,13 +41,13 @@ internal static class Verify
             Settle(app.Runner, 30);
             var bodies = app.Runner.Frame.Count;
             if (bodies < 11) failures.Add($"sandbox has {bodies} bodies, expected 11");
-            Check("sandbox", app.Root, app.View, app.Runner.Frame, failures, report);
+            Check("sandbox", app.Root, app.View, failures, report);
         }
 
         using (var app = SandboxShell.BuildViewer(library, 0))
         {
             _ = ConsoleSnapshot.ToText(app.Root, Width, Height);
-            Check("viewer", app.Root, app.View, app.Model.Frame, failures, report);
+            Check("viewer", app.Root, app.View, failures, report);
         }
 
         if (failures.Count > 0)
@@ -63,19 +62,17 @@ internal static class Verify
     #endregion
 
     #region Private methods
-    // One shell, every renderer. Each is asked for a frame and then judged on what landed in the buffer.
-    private static void Check(string scene, ILayout root, MeshView view, SceneFrame snapshot,
-        List<string> failures, List<string> report)
+    // One shell, every mode. Each is asked for a frame and then judged on what landed in the buffer.
+    private static void Check(string scene, ILayout root, MeshView view, List<string> failures, List<string> report)
     {
         var drawn = new List<string>();
-        foreach (var renderer in view.Renderers)
+        foreach (var mode in view.Modes)
         {
-            view.SetRenderer(renderer);
-            // Drawn and published back to back here rather than through the render job: the check wants a frame it
-            // can assert on immediately, and there is no UI loop running to deliver the job's posted apply.
-            var request = new FrameRequest(snapshot, view.Camera.GetView(),
-                                           renderer.Surface.ActualWidth, renderer.Surface.ActualHeight);
-            renderer.Publish(renderer.Draw(request));
+            view.Mode = mode;
+            // Drawn here rather than through the render job: the check wants a frame it can assert on immediately,
+            // and there is no UI loop running to deliver the job's posted apply.
+            view.DrawFrame();
+            var name = mode.ToString().ToLowerInvariant();
             var buffer = ConsoleSnapshot.Render(root, Width, Height);
 
             var lit = 0;
@@ -85,8 +82,8 @@ internal static class Verify
 
             // A tenth of the screen: the wireframe draws strokes rather than fills, so it legitimately lights far
             // fewer cells than the solid renderers, and a threshold tuned to those would fail it every time.
-            if (lit < Width * Height / 10) failures.Add($"{scene}/{renderer.Name} drew {lit} lit cells");
-            else drawn.Add($"{renderer.Name} {lit}");
+            if (lit < Width * Height / 10) failures.Add($"{scene}/{name} drew {lit} lit cells");
+            else drawn.Add($"{name} {lit}");
         }
 
         report.Add($"{scene} ({string.Join(", ", drawn)})");

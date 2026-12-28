@@ -12,13 +12,17 @@
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
-  <!-- Add-on library: 3D model viewing (OBJ+MTL, STL, PLY; textures; wireframe/solid/shaded renderers) for
-       Jumbee.Console. Extracted from the 3D sandbox demo; see docs/internal/agent/Mesh Library Plan.md.
-       NOT packable yet: the public surface is still the demo's and is locked down before it ships. -->
+  <!-- Add-on package: 3D model viewing (OBJ+MTL, STL, PLY; textures; wireframe/solid/shaded modes). Depends on the
+       core Jumbee.Console package plus its own NuGet dependencies (Ply.Net, PngSharp, LibJpeg.NET). -->
   <PropertyGroup Label="Packaging">
-    <IsPackable>false</IsPackable>
+    <IsPackable>true</IsPackable>
+    <PackageReadmeFile>README.Mesh.md</PackageReadmeFile>
     <Description>3D model viewing for Jumbee.Console TUIs: load OBJ, STL and PLY models with their materials and textures, and render them wireframe, solid or shaded in the terminal.</Description>
   </PropertyGroup>
+
+  <ItemGroup Label="Packaging">
+    <None Include="..\..\package\README.Mesh.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- PLY reader. Chosen over tinyply.net because it is reflection-free and so survives PublishAot;
@@ -36,10 +40,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Temporary, until the surface is locked down: the demo and its harness still call the few members that are
-         internal (Texture.Decode/Bake/ValidatePngStructure, ObjLoader.Normalise). -->
-    <InternalsVisibleTo Include="Jumbee.Console.3DSandboxDemo" />
+    <!-- Test projects only: the harness drives individual renderers and the texture safeguards directly. The demo
+         is a consumer and builds on the public API alone. -->
     <InternalsVisibleTo Include="render3d" />
+    <InternalsVisibleTo Include="Jumbee.Console.Tests" />
   </ItemGroup>
 
 </Project>

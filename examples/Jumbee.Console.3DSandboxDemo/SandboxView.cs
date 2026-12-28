@@ -14,15 +14,15 @@ using Jumbee.Console.Mesh;
 /// <remarks>
 /// Everything here runs on the UI thread and reads only the published frame, so no interaction ever touches a live
 /// Box3D handle. Changes go the other way, as commands posted to <see cref="PhysicsRunner.Post"/>. The camera, the
-/// renderers and the render keys are all <see cref="MeshView"/>'s; this adds keys through
+/// render modes and the render keys are all <see cref="MeshView"/>'s; this adds keys through
 /// <see cref="MeshView.OnSceneKey"/> and takes body drags through <see cref="MeshView.OnBodyPress"/>.
 /// </remarks>
 public sealed class SandboxView : MeshView
 {
     #region Constructors
-    /// <summary>Creates the viewport over <paramref name="runner"/>, drawn with <paramref name="renderer"/> and
+    /// <summary>Creates the viewport over <paramref name="runner"/>, starting in <paramref name="mode"/> and
     /// spawning meshes from <paramref name="library"/>.</summary>
-    public SandboxView(PhysicsRunner runner, ISceneRenderer renderer, MeshLibrary library) : base(runner, renderer)
+    public SandboxView(PhysicsRunner runner, MeshLibrary library, RenderMode mode = RenderMode.Shaded) : base(runner, mode)
     {
         this.runner = runner;
         Spawn = new SpawnSettings(library);

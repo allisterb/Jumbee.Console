@@ -14,7 +14,7 @@ usage() {
   cat <<'EOF'
 Build Jumbee.Console — pick what to build:
 
-  (no target)       The three core libraries: Jumbee.Console, .Documents, .Snapshot (default)
+  (no target)       The core libraries: Jumbee.Console, .Documents, .Snapshot, .Mesh (default)
   examples          Every example app (the six the Docker images ship)
   all               Core libraries, then every example app
 
@@ -40,6 +40,7 @@ core_libs=(
   "src/Jumbee.Console/Jumbee.Console.csproj"
   "src/Jumbee.Console.Documents/Jumbee.Console.Documents.csproj"
   "src/Jumbee.Console.Snapshot/Jumbee.Console.Snapshot.csproj"
+  "src/Jumbee.Console.Mesh/Jumbee.Console.Mesh.csproj"
 )
 
 # name → project, in the order the images build them. Bash 3 has no nested arrays, so this is two parallel lists

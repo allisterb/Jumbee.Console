@@ -26,15 +26,15 @@ using CColor = ConsoleGUI.Data.Color;
 /// light, which this does not have.
 /// </para>
 /// </remarks>
-public sealed class ShadedRenderer : MeshRenderer
+internal sealed class ShadedRenderer : MeshRenderer
 {
     #region Constructors
     /// <summary>Creates the shaded renderer at its default shade-ramp resolution, drawing materials with
-    /// <see cref="TextureMode.Auto"/>.</summary>
+    /// <see cref="TextureSource.Auto"/>.</summary>
     /// <remarks>The only renderer that textures by default, and the only one the UI offers it on: a texture costs
     /// <see cref="SolidRenderer"/> more than this renderer costs untextured, because flat-per-face is the whole of
     /// what makes that one cheap.</remarks>
-    public ShadedRenderer() : base(DefaultShadeLevels) => Texture = TextureMode.Auto;
+    public ShadedRenderer() : base(DefaultShadeLevels) => Texture = TextureSource.Auto;
     #endregion
 
     #region Properties

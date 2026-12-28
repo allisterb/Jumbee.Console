@@ -55,7 +55,7 @@ using Ply.Net;
 /// failure worth refusing: the callback is wired up below and anything it reports becomes an exception.
 /// </para>
 /// </remarks>
-public static class PlyLoader
+internal static class PlyLoader
 {
     #region Methods
     /// <summary>Loads a PLY file, centred and scaled like <see cref="ObjLoader.Load"/>, with per-face colour when

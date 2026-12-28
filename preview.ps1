@@ -5,7 +5,7 @@
 
 .DESCRIPTION
     Produces, OUTSIDE the repo, a folder containing:
-      * feed\         - the three packages, packed at a unique prerelease version (so NuGet never serves a
+      * feed\         - the four packages, packed at a unique prerelease version (so NuGet never serves a
                         stale cached copy and the local feed wins over nuget.org).
       * docs\         - a mirror of ONLY the public doc surface (repo-root READMEs, docs\{api,controls,
                         getting-started}, package\*.md). It deliberately EXCLUDES docs\internal, CLAUDE.md,
@@ -103,7 +103,7 @@ Docs    : $docs   (public subset only — no src/internal)
 To consume from a project:
   copy nuget.config into the project dir, then
   dotnet add package Jumbee.Console --version $version
-  (Snapshot/Documents add-ons are the same version, and depend on this local core.)
+  (Snapshot/Documents/Mesh add-ons are the same version, and depend on this local core.)
 "@ | Set-Content (Join-Path $Output 'PREVIEW.txt') -Encoding utf8
 
 Write-Host ''

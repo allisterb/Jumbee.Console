@@ -89,8 +89,8 @@ public sealed class TriangleMesh
     /// <remarks>
     /// Filled by <c>ModelLoader</c>, never by a geometry loader, and <b>deliberately absent rather than defaulted</b>:
     /// a placeholder material would be MTL's default white, and a model whose <c>.mtl</c> went missing would then be
-    /// drawn white instead of in the body's own colour — the white-model bug in a new form. Drawn only when the
-    /// renderer's <see cref="MeshRenderer.Texture"/> is <see cref="TextureMode.Auto"/> or <see cref="TextureMode.Image"/>.
+    /// drawn white instead of in the body's own colour — the white-model bug in a new form. Drawn only when a
+    /// <see cref="MeshView.Texture"/> is <see cref="TextureMode.Auto"/> or <see cref="TextureMode.Image"/>.
     /// </remarks>
     public Material[]? Materials { get; init; }
 

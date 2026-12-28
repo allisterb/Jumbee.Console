@@ -28,7 +28,7 @@ using Jumbee.Console.Drawing;
 /// as tall as it is wide, so at <c>YBounds = ±2·rows/cols</c> both axes land on the same sub-pixels per world unit.
 /// </para>
 /// </remarks>
-public sealed class WireframeRenderer : ISceneRenderer
+internal sealed class WireframeRenderer : ISceneRenderer
 {
     #region Constructors
     /// <summary>Creates the renderer and the canvas it draws into.</summary>
@@ -584,7 +584,7 @@ public static class Palette
     public static readonly Color AxisZ = new(70, 90, 150);
 
     /// <summary>The selected body — deliberately outside the body palette so it can never be mistaken for one.</summary>
-    public static readonly Color Selection = new(255, 255, 255);
+    internal static readonly Color Selection = new(255, 255, 255);
 
     /// <summary>Light squares of the solid renderer's checkerboard ground.</summary>
     public static readonly Color GroundLight = new(96, 100, 112);

@@ -14,7 +14,7 @@ public sealed record Material(string Name, Color Colour, Texture? Map);
 /// <param name="Name">From <c>newmtl</c>.</param>
 /// <param name="Kd">The diffuse colour, each channel 0..1; white when the file gives none.</param>
 /// <param name="MapKd">The <c>map_Kd</c> filename as written — relative to the <c>.mtl</c> — or <see langword="null"/>.</param>
-public readonly record struct MtlDefinition(string Name, Vector3 Kd, string? MapKd);
+internal readonly record struct MtlDefinition(string Name, Vector3 Kd, string? MapKd);
 
 /// <summary>
 /// A minimal Wavefront MTL reader: <c>newmtl</c>, <c>Kd</c> and <c>map_Kd</c>, which is all the renderers can use.
@@ -23,7 +23,7 @@ public readonly record struct MtlDefinition(string Name, Vector3 Kd, string? Map
 /// Everything else — specular, ambient, transparency, illumination models, the other maps — is read past. A face
 /// here is shaded by one light model whatever the file says; only its base colour, flat or mapped, can vary.
 /// </remarks>
-public static class MtlLoader
+internal static class MtlLoader
 {
     #region Methods
     /// <summary>Reads an <c>.mtl</c> file.</summary>

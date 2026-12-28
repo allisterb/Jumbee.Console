@@ -57,6 +57,9 @@ public static class Program
         Check("Theming (style + glyph themes)", ExerciseTheming);
         Check("Spectre.Console bridge (AnsiConsoleBuffer + SpectreControl)", ExerciseSpectreBridge);
         Check("Documents package (Markdown / AsciiDoc / Mermaid viewers + interactive editors)", ExerciseDocuments);
+#if JUMBEE_MESH
+        Check("Mesh package (OBJ+MTL with PNG and JPEG maps, STL, PLY; every render mode; inspector)", ExerciseMesh);
+#endif
         Check("Headless UI loop (start, live-update, hotkeys, stop)", ExerciseHeadlessUiLoop);
 
         Console.WriteLine();
@@ -195,6 +198,71 @@ public static class Program
         RenderOffscreen(new InteractiveAsciiDocEditor(adoc));
         RenderOffscreen(new InteractiveMermaidEditor(mermaid));
     }
+
+#if JUMBEE_MESH
+    private static void ExerciseMesh()
+    {
+        // Every loader and both texture decoders, from the shipped package: PngSharp and LibJpeg.NET are the
+        // dependencies most likely to break under trimming/AOT, so a map of each kind is decoded, not just named.
+        var dir = Directory.CreateTempSubdirectory("jumbee-mesh-smoke").FullName;
+        try
+        {
+            File.WriteAllBytes(Path.Combine(dir, "t.png"), Convert.FromBase64String(PngTexture));
+            File.WriteAllBytes(Path.Combine(dir, "t.jpg"), Convert.FromBase64String(JpegTexture));
+            File.WriteAllText(Path.Combine(dir, "quad.mtl"), "newmtl png\nKd 1 1 1\nmap_Kd t.png\nnewmtl jpg\nKd 1 1 1\nmap_Kd t.jpg\n");
+            File.WriteAllText(Path.Combine(dir, "quad.obj"),
+                "mtllib quad.mtl\nv 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\n" +
+                "usemtl png\nf 1/1 2/2 3/3\nusemtl jpg\nf 1/1 3/3 4/4\n");
+            File.WriteAllText(Path.Combine(dir, "tri.stl"),
+                "solid t\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid t\n");
+            File.WriteAllText(Path.Combine(dir, "quad.ply"),
+                "ply\nformat ascii 1.0\nelement vertex 4\nproperty float x\nproperty float y\nproperty float z\n" +
+                "element face 2\nproperty list uchar int vertex_indices\nproperty uchar red\nproperty uchar green\nproperty uchar blue\n" +
+                "end_header\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n3 0 1 2 255 0 0\n3 0 2 3 0 255 0\n");
+
+            var obj = Mesh.ModelLoader.Load(Path.Combine(dir, "quad.obj"));
+            if (obj.TriangleCount != 2 || obj.Materials is not { Length: 2 } materials || materials.Any(m => m.Map is null))
+                throw new InvalidOperationException("the OBJ did not load with both texture maps");
+            if (Mesh.ModelLoader.Load(Path.Combine(dir, "tri.stl")).TriangleCount != 1)
+                throw new InvalidOperationException("the STL did not load");
+            if (Mesh.ModelLoader.Load(Path.Combine(dir, "quad.ply")) is not { TriangleCount: 2, FaceColors.Length: 2 })
+                throw new InvalidOperationException("the PLY did not load with its face colours");
+
+            // Each mode must put something on screen: rendering is where the decoded maps and the rasterisers run.
+            using var view = new Mesh.MeshView(Mesh.Meshes.TorusKnot());
+            using var ctx = new DrawingContext(new NoopListener(), (IControl)view.FocusableControl);
+            ctx.SetLimits(new Size(60, 20), new Size(60, 20));
+            var lit = new List<string>();
+            foreach (var mode in view.Modes)
+            {
+                view.Mode = mode;
+                UI.PaintFrame();
+                view.DrawFrame();
+                UI.PaintFrame();
+                var cells = 0;
+                for (var y = 0; y < 20; y++)
+                    for (var x = 0; x < 60; x++)
+                        if (ctx[new Position(x, y)].Character.Foreground is not null) cells++;
+                if (cells < 60) throw new InvalidOperationException($"{mode} drew {cells} lit cells");
+                lit.Add($"{mode} {cells}");
+            }
+
+            using var inspector = new Mesh.MeshInspector(view);
+            RenderOffscreen(inspector, Mesh.MeshInspector.Columns, 40);
+            Console.WriteLine($"       lit cells: {string.Join(", ", lit)}");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    // 8x8 two-colour checkerboards.
+    private const string PngTexture =
+        "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAfSURBVChTY7CpuPMfGd+psEHB9FCALoCugeYK7vwHAEdUo8HrgFNBAAAAAElFTkSuQmCC";
+    private const string JpegTexture =
+        "/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwA/5B//AE08z8MY/wD10UUV6WAwGHzDDxxWKjzTle7u1s2lomlsiMbja+Bryw+HlywjaysnurvV3e7P/9k=";
+#endif
 
     // Drives layout + a single paint for one control with no running UI loop (like ConsoleSnapshot.Render, but
     // without taking the Snapshot package as a dependency). This is what forces a viewer to parse and render.

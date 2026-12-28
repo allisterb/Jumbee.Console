@@ -55,7 +55,7 @@ public enum SilhouetteStyle
 /// interpolate linearly in screen space; <see cref="HalfBlockSurface.TestAndSet"/> takes it in that form.
 /// </para>
 /// </remarks>
-public sealed class HalfBlockSurface : Control
+internal sealed class HalfBlockSurface : Control
 {
     #region Constructors
     /// <summary>Creates the surface. Display-only — it draws what it is given and handles no input itself.</summary>
@@ -585,7 +585,7 @@ public sealed class HalfBlockSurface : Control
 /// made on the UI thread in <see cref="HalfBlockSurface.Publish"/>. Top-level rather than nested because
 /// <c>Control.Frame</c> already means a control's border adornment.
 /// </remarks>
-public sealed class SurfaceFrame
+internal sealed class SurfaceFrame
 {
     /// <summary>Sub-pixel colours, row-major, <see cref="Width"/> per row.</summary>
     public CColor[] Color = [];

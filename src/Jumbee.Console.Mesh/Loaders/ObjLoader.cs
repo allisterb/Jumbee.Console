@@ -28,7 +28,7 @@ using System.Numerics;
 /// than with a guessed coordinate on some faces.
 /// </para>
 /// </remarks>
-public static class ObjLoader
+internal static class ObjLoader
 {
     #region Methods
     /// <summary>Loads an OBJ file, centred on its bounding-box midpoint and scaled so its largest half-extent is

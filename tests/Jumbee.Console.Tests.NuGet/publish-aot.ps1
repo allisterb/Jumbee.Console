@@ -19,6 +19,10 @@
 .PARAMETER Rid
     The runtime identifier to publish for. Defaults to win-x64.
 
+.PARAMETER LocalFeed
+    A folder of .nupkg files to restore from ahead of nuget.org, to test packages not yet published. Pass a
+    unique prerelease -Version with it. Also adds the Mesh add-on, which is not on nuget.org yet.
+
 .EXAMPLE
     ./publish-aot.ps1
     ./publish-aot.ps1 -Version 0.1.2
@@ -27,7 +31,8 @@
 [CmdletBinding()]
 param(
     [string]$Version,
-    [string]$Rid = "win-x64"
+    [string]$Rid = "win-x64",
+    [string]$LocalFeed
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,6 +67,7 @@ $publishArgs = @(
     "-o", $publishDir
 )
 if ($Version) { $publishArgs += "-p:JumbeeVersion=$Version" }
+if ($LocalFeed) { $publishArgs += "-p:LocalFeed=$LocalFeed" }
 
 Write-Host "> dotnet $($publishArgs -join ' ')" -ForegroundColor DarkGray
 & dotnet @publishArgs

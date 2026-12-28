@@ -66,7 +66,8 @@ internal static class LoadChecks
             Console.WriteLine("full load:");
             var before = library.Count;
             ModelLoadResult? result = null;
-            UI.Invoke(() => ModelLoadDialog.Load(set, library, r => result = r));
+            ModelLoadDialog? load = null;
+            UI.InvokeAsync(() => load = ModelLoadDialog.Load(set, library, r => result = r)).Wait(2000);
 
             var shown = WaitUntil(() => screen.Text().Contains("Loading models"), 3000);
             Check("the modal appears over the running viewer", shown);
@@ -91,7 +92,7 @@ internal static class LoadChecks
             }
             WaitUntil(() => !screen.Text().Contains("Loading models"), 2000);
             Check("the modal closes when done", !screen.Text().Contains("Loading models"));
-            Check("and the loader is free again", !ModelLoadDialog.IsLoading);
+            Check("and the loader is free again", load is { IsLoading: false });
 
             // --- Escape mid-load ----------------------------------------------------------------------------------
             Console.WriteLine("\nEscape mid-load:");

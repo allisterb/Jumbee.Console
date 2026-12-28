@@ -5,8 +5,9 @@ Some of these libraries have been vendored — their source is included in this
 repository (under the ext/ directory), in several cases with modifications —
 so their license notices are reproduced below. The list also covers work that
 is not vendored under ext/: source ported into src/ (a derivative work carries
-its original licence with it), map data embedded in the library, and the NuGet
-packages the example demos depend on, which ship inside the Docker images.
+its original licence with it), map data embedded in the library, the NuGet
+packages the Jumbee.Console.Mesh add-on depends on, and the NuGet packages the
+example demos depend on, which ship inside the Docker images.
 
 In the event that we accidentally failed to list a required notice, please
 bring it to our attention by opening an issue on the project's repository.
@@ -341,8 +342,9 @@ SOFTWARE.
 License notice for LibJpeg.Net (BitMiracle.LibJpeg.NET)
 -------------------------------------------------------
 https://github.com/BitMiracle/libjpeg.net
-(a NuGet package, not vendored: the 3D sandbox demo uses it to decode JPEG
-textures, so it is part of the binaries in both Docker images)
+(a NuGet package, not vendored: Jumbee.Console.Mesh depends on it to decode
+JPEG textures, so it ships with any app using that package, and is part of the
+binaries in the Docker image)
 
 This software is based in part on the work of the Independent JPEG Group.
 
@@ -415,7 +417,7 @@ SOFTWARE.
 License notice for Ply.Net
 --------------------------
 https://github.com/aardvark-platform/aardvark.algodat (src/Ply.Net)
-(a NuGet package, not vendored: the 3D sandbox demo's PLY model reader)
+(a NuGet package, not vendored: Jumbee.Console.Mesh's PLY model reader)
 
 Copyright 2018-2023 Stefan Maierhofer
 
@@ -435,7 +437,7 @@ limitations under the License.
 License notice for PngSharp
 ---------------------------
 https://github.com/Zeejfps/PngSharp
-(a NuGet package, not vendored: the 3D sandbox demo's PNG texture decoder)
+(a NuGet package, not vendored: Jumbee.Console.Mesh's PNG texture decoder)
 
 MIT License
 

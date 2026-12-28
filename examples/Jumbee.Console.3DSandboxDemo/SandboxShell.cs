@@ -3,7 +3,7 @@ namespace Jumbee.Console.SandboxDemo;
 using Jumbee.Console.Mesh;
 
 /// <summary>
-/// Assembles a scene's whole user interface — renderers, viewport, sidebar, menu, footer and key bindings — and
+/// Assembles a scene's whole user interface — viewport, sidebar, menu, footer and key bindings — and
 /// hands back the root layout plus the pieces a caller needs to drive it.
 /// </summary>
 /// <remarks>
@@ -31,12 +31,9 @@ public static class SandboxShell
             populate(scene);
         });
 
-        // The three reach the screen by genuinely different routes (a Canvas versus half-block cells with a private
-        // z-buffer), which is why each brings its own surface and MeshView swaps the child rather than the drawing
-        // code. The two solid ones share their rasteriser through MeshRenderer and differ only in shading.
-        var view = new SandboxView(runner, new ShadedRenderer() { WrapLighting = true }, library);
-        view.AddRenderer(new WireframeRenderer());
-        view.AddRenderer(new SolidRenderer());
+        // Half-Lambert on: a pile of bodies has a lot of unlit sides facing the camera.
+        var view = new SandboxView(runner, library);
+        view.SetWrapLighting(true);
 
         // Gravity, friction, bounce, drag and the sim clock. Every one is a real Box3D setting rather than a
         // readout, applied to every live body on the physics thread — see PhysicsScene.ApplyParameters.
@@ -106,9 +103,7 @@ public static class SandboxShell
         var model = new ModelScene(library, startIndex);
         // A MeshView over a ModelScene is a complete viewer: the model keys, the turntable, and a camera framed on
         // the model and re-framed whenever the model changes.
-        var view = new MeshView(model, new ShadedRenderer());
-        view.AddRenderer(new WireframeRenderer());
-        view.AddRenderer(new SolidRenderer());
+        var view = new MeshView(model);
 
         // A borderless frame purely to scroll: the sidebar is taller than a short terminal, and only a frame can
         // window it. No border, because each section already draws its own — the frame contributes just the

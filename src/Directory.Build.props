@@ -13,7 +13,7 @@
   </PropertyGroup>
 
   <!-- Shared NuGet package metadata. Projects are NOT packed by default; the shipped libraries
-       (Jumbee.Console core + the Documents/Snapshot add-ons) opt in with <IsPackable>true</IsPackable>. -->
+       (Jumbee.Console core + the Documents/Snapshot/Mesh add-ons) opt in with <IsPackable>true</IsPackable>. -->
   <PropertyGroup Label="Packaging">
     <IsPackable>false</IsPackable>
     <Authors>Allister Beharry</Authors>

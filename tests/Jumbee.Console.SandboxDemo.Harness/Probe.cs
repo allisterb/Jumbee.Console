@@ -9,7 +9,7 @@ using Jumbee.Console.SandboxDemo;
 /// Renders the solid view and prints it as an ASCII luminance map (two rows per character row, since each cell
 /// carries two sub-pixels) — a terminal-independent way to check the GEOMETRY is right, not just that cells are lit.
 /// </summary>
-public static class SolidProbe
+internal static class SolidProbe
 {
     public static void Dump(Jumbee.Console.ConsoleBuffer buffer, int width, int height)
     {
@@ -48,7 +48,7 @@ public static class SolidProbe
 }
 
 /// <summary>Frame cost of a renderer over the real compositor: scene draw, paint, composite+emit, and ANSI bytes.</summary>
-public static class PerfProbe
+internal static class PerfProbe
 {
     public static void Measure(string label, ISceneRenderer renderer, OrbitCamera camera, SceneFrame snapshot,
                                Jumbee.Console.ILayout root, int w, int h, bool quiet = false)
@@ -103,7 +103,7 @@ public static class PerfProbe
 }
 
 /// <summary>Measures how big a launched body is on screen, frame by frame, to explain what 'fire' looks like.</summary>
-public static class LaunchProbe
+internal static class LaunchProbe
 {
     public static void Run(int viewportWidth, int viewportHeight)
     {

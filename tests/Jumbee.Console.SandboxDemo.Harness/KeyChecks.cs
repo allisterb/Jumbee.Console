@@ -391,7 +391,7 @@ internal static class KeyChecks
             for (var i = 0; i < view.Renderers.Count; i++)
             {
                 var next = view.Renderers[(view.Renderers.ToList().IndexOf(view.Renderer) + 1) % view.Renderers.Count].Name;
-                code(view.NextRenderer, l => Shows(l, "Renderer", next), $"Renderer {next}");
+                code(view.NextMode, l => Shows(l, "Renderer", next), $"Renderer {next}");
             }
         }
 

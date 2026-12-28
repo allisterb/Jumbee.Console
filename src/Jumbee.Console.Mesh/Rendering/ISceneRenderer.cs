@@ -13,14 +13,14 @@ namespace Jumbee.Console.Mesh;
 /// A record <b>class</b> rather than a struct on purpose: it is published to the rasterising thread by reference
 /// assignment, which is atomic, where a multi-field struct could be read half-updated.
 /// </remarks>
-public sealed record FrameRequest(SceneFrame Frame, CameraView View, int Cells, int Rows);
+internal sealed record FrameRequest(SceneFrame Frame, CameraView View, int Cells, int Rows);
 
 /// <summary>
 /// Draws a <see cref="SceneFrame"/> from a camera. The two implementations reach the screen by different routes — the
 /// wireframe through a <see cref="Canvas"/> and its braille sub-cells, the solid one by writing half-block cells
 /// itself — so each brings its own <see cref="Surface"/> and <see cref="MeshView"/> swaps between them.
 /// </summary>
-public interface ISceneRenderer
+internal interface ISceneRenderer
 {
     /// <summary>Shown in the footer, and how the toggle names the mode.</summary>
     string Name { get; }

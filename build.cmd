@@ -10,7 +10,7 @@ rem   build.cmd all --verify       everything, then run each demo's headless smo
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
-set "CORE=src\Jumbee.Console\Jumbee.Console.csproj src\Jumbee.Console.Documents\Jumbee.Console.Documents.csproj src\Jumbee.Console.Snapshot\Jumbee.Console.Snapshot.csproj"
+set "CORE=src\Jumbee.Console\Jumbee.Console.csproj src\Jumbee.Console.Documents\Jumbee.Console.Documents.csproj src\Jumbee.Console.Snapshot\Jumbee.Console.Snapshot.csproj src\Jumbee.Console.Mesh\Jumbee.Console.Mesh.csproj"
 
 set "P_browser=examples\Jumbee.Console.Examples\Jumbee.Console.Examples.csproj"
 set "P_agent-harness=examples\Jumbee.Console.AgentHarnessDemo\Jumbee.Console.AgentHarnessDemo.csproj"
@@ -143,7 +143,7 @@ set "rc=2"
 :usage_print
 echo Build Jumbee.Console - pick what to build:
 echo.
-echo   ^(no target^)       The three core libraries: Jumbee.Console, .Documents, .Snapshot ^(default^)
+echo   ^(no target^)       The core libraries: Jumbee.Console, .Documents, .Snapshot, .Mesh ^(default^)
 echo   examples          Every example app ^(the six the Docker images ship^)
 echo   all               Core libraries, then every example app
 echo.

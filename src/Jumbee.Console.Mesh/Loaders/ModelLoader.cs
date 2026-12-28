@@ -16,8 +16,8 @@ public static class ModelLoader
     /// <paramref name="radius"/>.</summary>
     /// <param name="path">The file to read.</param>
     /// <param name="radius">The half-extent the model's largest axis is scaled to.</param>
-    /// <param name="withUvs">Read texture coordinates even when no material needs them — for the harness, which maps
-    /// procedural sources through a model's UVs. An OBJ whose materials have a map gets them regardless. Only OBJ
+    /// <param name="withUvs">Read texture coordinates even when no material needs them, for a caller that maps its own
+    /// texture through a model's UVs. An OBJ whose materials have a map gets them regardless. Only OBJ
     /// has UVs here: STL has no such concept and PLY's multi-texture scheme is out of scope.</param>
     /// <param name="withMaterials">Resolve an OBJ's <c>mtllib</c>/<c>usemtl</c> into <see cref="TriangleMesh.Materials"/>,
     /// loading any maps. On by default.</param>
@@ -44,7 +44,7 @@ public static class ModelLoader
             _ => LoadObj(path, radius, withUvs, withMaterials),
         };
 
-    /// <summary>Whether this path names a model this app can read.</summary>
+    /// <summary>Whether this path has one of the <see cref="Extensions"/> this loader reads.</summary>
     public static bool IsModel(string path) =>
         Extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
     #endregion

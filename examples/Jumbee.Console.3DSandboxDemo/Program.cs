@@ -37,6 +37,8 @@ ModelSet? pendingFolder = null;
 // Every mesh the app has loaded, in load order: what the viewer steps through and the sandbox spawns from. One for
 // the app's lifetime, so a model loaded in either scene is still there after a switch.
 var library = new MeshLibrary();
+// The viewer's folder load in progress, if any. See OpenModelsDialog.
+ModelLoadDialog? folderLoad = null;
 
 // An OPTION on the root, not a positional argument: a positional there would be inherited by the `view` subcommand
 // (so its help lists `<models>` twice) and would make `app foo.obj` versus `app view` ambiguous to parse.
@@ -243,10 +245,10 @@ static void LoadMeshDialog(SandboxShell.Sandbox app) =>
 
 // The viewer browses by DIRECTORY: '[' and ']' cycle everything in it, so opening a folder of models is the useful
 // unit — the same rule ModelLibrary.Resolve applies to the command line.
-static void OpenModelsDialog(SandboxShell.Viewer app)
+void OpenModelsDialog(SandboxShell.Viewer app)
 {
     // 'o' is a global hotkey, and global hotkeys fire even under a modal — so it can arrive mid-load.
-    if (ModelLoadDialog.IsLoading) return;
+    if (folderLoad?.IsLoading == true) return;
 
     FileBrowser.OpenDirectory("Open a model folder", null, directory =>
     {
@@ -264,8 +266,8 @@ static void OpenModelsDialog(SandboxShell.Viewer app)
 
 // Loads a folder behind the progress modal, then shows its first model — or the one the path named. The viewer is
 // live throughout: it keeps turning whatever it was showing until the load hands it something new.
-static void LoadFolder(SandboxShell.Viewer app, ModelSet set) =>
-    ModelLoadDialog.Load(set, app.Model.Library, result =>
+void LoadFolder(SandboxShell.Viewer app, ModelSet set) =>
+    folderLoad = ModelLoadDialog.Load(set, app.Model.Library, result =>
     {
         if (result.StartIndex >= 0) app.Model.Reload(result.StartIndex);
         app.Sidebar.Refresh();

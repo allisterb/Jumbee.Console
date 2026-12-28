@@ -4,6 +4,8 @@ using System.Numerics;
 using System.Threading;
 
 /// <summary>Anything a view can read a <see cref="SceneFrame"/> from — a live simulation, or a static scene.</summary>
+/// <remarks>A <see cref="Control"/> that is its own scene source must implement <see cref="Frame"/> explicitly
+/// (<c>SceneFrame ISceneSource.Frame</c>), because <see cref="Control.Frame"/> is already its border.</remarks>
 public interface ISceneSource
 {
     /// <summary>The scene as it stands. Read every frame, possibly off the UI thread; must never be null, and must
@@ -328,10 +330,10 @@ public sealed class ModelScene : ISceneSource
     #region Fields
     /// <summary>World-space radius the model is scaled to. Sized against the camera's default distance so the model
     /// fills most of the viewport rather than sitting in it.</summary>
-    public const float ViewRadius = 5.5f;
+    internal const float ViewRadius = 5.5f;
 
     /// <summary>The uniform scale from the loader's unit space (half-extent 0.5) up to <see cref="ViewRadius"/>.</summary>
-    public const float ViewScale = ViewRadius / 0.5f;
+    internal const float ViewScale = ViewRadius / 0.5f;
 
     /// <summary>The share of each half-span the model's bounding box is framed to fill. Short of 1 so the shot has
     /// a margin, and because the camera looks down at the model rather than square-on.</summary>

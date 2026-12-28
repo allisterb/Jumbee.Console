@@ -20,7 +20,7 @@ using CColor = ConsoleGUI.Data.Color;
 /// interpolation of world position and defers the shade until after the depth test.
 /// </para>
 /// </remarks>
-public abstract class MeshRenderer : ISceneRenderer
+internal abstract class MeshRenderer : ISceneRenderer
 {
     #region Constructors
     /// <summary>Initialises the shared rasteriser with the shade-ramp resolution its subclass wants by default.</summary>
@@ -107,16 +107,16 @@ public abstract class MeshRenderer : ISceneRenderer
 
     /// <summary>
     /// A procedural texture applied to mesh bodies that carry UVs, modulating the body's tint per sub-pixel before
-    /// it is shaded. <see cref="TextureMode.None"/> by default.
+    /// it is shaded. <see cref="TextureSource.None"/> by default.
     /// </summary>
     /// <remarks>
     /// The procedural modes are a <b>measuring instrument</b>: they price what a per-sub-pixel tint does to the
-    /// emission budget, and ANSI runs — not compute — are what this renderer is bound by. <see cref="TextureMode.Image"/>
+    /// emission budget, and ANSI runs — not compute — are what this renderer is bound by. <see cref="TextureSource.Image"/>
     /// draws a mesh's real map. Not yet exposed in the UI: it is driven from the harness's <c>--texture</c> mode,
     /// and only <see cref="ShadedRenderer"/> should offer it — texturing costs <see cref="SolidRenderer"/> more than
     /// the shaded renderer costs untextured. See <c>docs/internal/agent/3D Textures Plan.md</c>.
     /// </remarks>
-    public TextureMode Texture { get; set; }
+    public TextureSource Texture { get; set; }
 
     /// <summary>How many times <see cref="Texture"/> repeats across the UV range. The frequency dial, and the whole
     /// point of the experiment — detail finer than a sub-pixel cannot be shown and is paid for regardless.</summary>
@@ -279,14 +279,14 @@ public abstract class MeshRenderer : ISceneRenderer
         var faceColors = selected ? null : mesh.FaceColors;
         // Selection suppresses materials and textures for the reason it suppresses FaceColors: the selection tint has
         // to win over the whole body, or there is no way to see which one is selected.
-        var mode = selected ? TextureMode.None : Texture;
+        var mode = selected ? TextureSource.None : Texture;
 
         var idx = mesh.Indices;
         // The procedural modes are measuring instruments: they map through the mesh's UVs whatever its materials. Auto
         // and Image draw the MATERIALS instead -- each triangle its own material's map or flat colour. None draws
         // neither, which is the look from before materials existed, and the one where the body colour applies.
-        var procedural = mode is TextureMode.Checker or TextureMode.Gradient or TextureMode.Noise;
-        var materials = mode is TextureMode.Auto or TextureMode.Image ? mesh.Materials : null;
+        var procedural = mode is TextureSource.Checker or TextureSource.Gradient or TextureSource.Noise;
+        var materials = mode is TextureSource.Auto or TextureSource.Image ? mesh.Materials : null;
         var ids = mesh.MaterialIds;
         var uvs = mesh.Uvs;
         var uvIdx = mesh.UvIndices ?? idx;
@@ -300,7 +300,7 @@ public abstract class MeshRenderer : ISceneRenderer
                 color = material.Colour;
                 // THE GATE. Auto draws a map only when it reads as an image rather than as noise; otherwise the face
                 // keeps its material's flat colour -- the plan's Tier 0. Image draws every map regardless.
-                if (material.Map is { } map && (mode == TextureMode.Image || map.Legible)) bodyTexture = map;
+                if (material.Map is { } map && (mode == TextureSource.Image || map.Legible)) bodyTexture = map;
             }
 
             var uv = uvs is not null && (procedural || bodyTexture is not null)
@@ -440,15 +440,15 @@ public abstract class MeshRenderer : ISceneRenderer
     // real image, whose texels are arbitrary 24-bit colours, and it is what shows the texture type must quantise.
     private Color SampleTexture(Vector2 uv, Color tint) => Texture switch
     {
-        TextureMode.Checker =>
+        TextureSource.Checker =>
             (((int)MathF.Floor(uv.X * TextureScale) + (int)MathF.Floor(uv.Y * TextureScale)) & 1) == 0
                 ? tint
                 : Modulate(tint, 0.35f),
-        TextureMode.Gradient => Modulate(tint, 0.25f + (0.75f * Fraction(uv.X * TextureScale))),
-        TextureMode.Noise => Modulate(tint, 0.2f + (0.8f * Hash(uv, TextureScale))),
+        TextureSource.Gradient => Modulate(tint, 0.25f + (0.75f * Fraction(uv.X * TextureScale))),
+        TextureSource.Noise => Modulate(tint, 0.2f + (0.8f * Hash(uv, TextureScale))),
         // The map's colour REPLACES the body's palette tint rather than modulating it: a diffuse map is the albedo.
         // Reduced at load and quantised once per TextureLevels setting, so this is one clamped index.
-        TextureMode.Image or TextureMode.Auto => bodyTexture!.Sample(uv, (int)textureLevels),
+        TextureSource.Image or TextureSource.Auto => bodyTexture!.Sample(uv, (int)textureLevels),
         _ => tint,
     };
 
@@ -503,11 +503,12 @@ public abstract class MeshRenderer : ISceneRenderer
     #endregion
 }
 
-/// <summary>Which procedural texture <see cref="MeshRenderer.Texture"/> applies, if any.</summary>
-/// <remarks>Stand-ins for a real image map, used to price texturing before an image decoder is paid for.
+/// <summary>What <see cref="MeshRenderer.Texture"/> draws a body with: the public <see cref="TextureMode"/>s, plus
+/// procedural stand-ins for a real image map.</summary>
+/// <remarks>The procedural sources price texturing without an image decoder, for the harness.
 /// <see cref="Checker"/> is the cheapest a texture can be; <see cref="Gradient"/>, whose tint is never quantised,
 /// the most expensive.</remarks>
-public enum TextureMode
+internal enum TextureSource
 {
     /// <summary>No texture and no materials; the body takes its palette tint, as before materials existed.</summary>
     None,

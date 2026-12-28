@@ -3,10 +3,11 @@
     Builds the shipped Jumbee.Console NuGet packages.
 
 .DESCRIPTION
-    Packs the three shipped libraries into .nupkg files:
+    Packs the four shipped libraries into .nupkg files:
       * Jumbee.Console          - self-contained core (bundles the ext/ forks + Styles)
       * Jumbee.Console.Documents - Markdown/AsciiDoc/Mermaid viewers (add-on)
       * Jumbee.Console.Snapshot  - headless snapshot testing (add-on)
+      * Jumbee.Console.Mesh      - 3D model loading and viewing (add-on)
     The other src/ projects are not packable and are skipped.
 
 .PARAMETER Configuration
@@ -37,7 +38,8 @@ if (-not $Output) { $Output = Join-Path $repoRoot 'artifacts' }
 $projects = @(
     'src/Jumbee.Console/Jumbee.Console.csproj',
     'src/Jumbee.Console.Documents/Jumbee.Console.Documents.csproj',
-    'src/Jumbee.Console.Snapshot/Jumbee.Console.Snapshot.csproj'
+    'src/Jumbee.Console.Snapshot/Jumbee.Console.Snapshot.csproj',
+    'src/Jumbee.Console.Mesh/Jumbee.Console.Mesh.csproj'
 )
 
 # Start from a clean output folder so stale packages don't linger.
