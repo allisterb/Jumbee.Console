@@ -5,7 +5,7 @@
        Retargeted to net10.0 and modified for allocation/perf: compiled cached regexes, lazy Scope.Children,
        shared empty scope list, and ReadOnlyMemory<char> slices through the parse handler. -->
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <RootNamespace>ColorCode</RootNamespace>
     <AssemblyName>ColorCode.Core</AssemblyName>
     <Nullable>disable</Nullable>
@@ -14,4 +14,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
+    <PackageReference Include="PolySharp" Version="1.17.1" PrivateAssets="all" />
+  </ItemGroup>
 </Project>
