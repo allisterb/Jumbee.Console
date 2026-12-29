@@ -898,7 +898,14 @@ public sealed class AnsiControlSequenceBuilder
     /// <summary>
     /// Writes the content of the builder to the system console.
     /// </summary>
-    public void WriteToSystemConsole() => Console.Write(Span);
+    public void WriteToSystemConsole()
+    {
+#if NET10_0_OR_GREATER
+        Console.Write(Span);
+#else
+        Console.Out.Write(Span);
+#endif
+    }
 
     /// <summary>
     /// Asynchronously writes the content of the builder to the system console.
